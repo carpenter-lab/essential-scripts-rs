@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/carpenter-lab/essential-scripts-rs/compare/v1.3.0...v1.3.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* unify column types across mismatched aggregate inputs ([#82](https://github.com/carpenter-lab/essential-scripts-rs/issues/82)) ([d2b66e7](https://github.com/carpenter-lab/essential-scripts-rs/commit/d2b66e7975737136613043d43fd31ce729c9ee27))
+
 ## [1.3.0](https://github.com/carpenter-lab/essential-scripts-rs/compare/v1.2.0...v1.3.0) (2026-11-14)
 
 
