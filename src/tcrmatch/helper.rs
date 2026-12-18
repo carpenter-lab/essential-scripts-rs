@@ -1008,7 +1008,8 @@ mod tests {
             }],
         );
 
-        let matches = find_matches(&k1, &input, &db, 0.0, usize::MAX, &ProgressBar::hidden()).unwrap();
+        let matches =
+            find_matches(&k1, &input, &db, 0.0, usize::MAX, &ProgressBar::hidden()).unwrap();
         assert_eq!(matches.len(), 1);
 
         let mut buf = Vec::new();
@@ -1025,7 +1026,10 @@ mod tests {
         let mut buf = Vec::new();
         write_match_rows(&mut buf, Some("line\tdata"), &matches[0], &iedb_map).unwrap();
         let out = String::from_utf8(buf).unwrap();
-        assert!(out.starts_with("line\tdata\tASSLGQ\tASSLGE\t"), "got {out:?}");
+        assert!(
+            out.starts_with("line\tdata\tASSLGQ\tASSLGE\t"),
+            "got {out:?}"
+        );
         assert!(out.ends_with('\n'));
     }
 
@@ -1078,7 +1082,12 @@ mod tests {
                     .expect("shortcut applies");
                 assert_eq!(packed_fast.to_bits(), fast.to_bits(), "packed codes differ");
                 let rel = (fast - exact).abs() / exact.abs().max(1e-30);
-                assert!(rel < 1e-3, "{} vs {}: fast {fast}, exact {exact}", p1.seq, p2.seq);
+                assert!(
+                    rel < 1e-3,
+                    "{} vs {}: fast {fast}, exact {exact}",
+                    p1.seq,
+                    p2.seq
+                );
                 max_rel = max_rel.max(rel);
 
                 let norm = |x: f64| x / (f64::from(p1.aff) * f64::from(p2.aff)).sqrt();
@@ -1133,16 +1142,26 @@ mod tests {
                 }
             }
 
-            let mut got: Vec<_> = find_matches(&k1, &input, &db, threshold, usize::MAX, &ProgressBar::hidden())
-                .unwrap()
-                .into_iter()
-                .map(|m| (m.seq1.to_string(), m.target_index, m.score.to_bits()))
-                .collect();
+            let mut got: Vec<_> = find_matches(
+                &k1,
+                &input,
+                &db,
+                threshold,
+                usize::MAX,
+                &ProgressBar::hidden(),
+            )
+            .unwrap()
+            .into_iter()
+            .map(|m| (m.seq1.to_string(), m.target_index, m.score.to_bits()))
+            .collect();
             got.sort();
             expected.sort();
             expected.dedup();
 
-            assert!(!expected.is_empty(), "test data has no matches at {threshold}");
+            assert!(
+                !expected.is_empty(),
+                "test data has no matches at {threshold}"
+            );
             assert_eq!(got, expected, "mismatch at threshold {threshold}");
         }
     }
@@ -1222,8 +1241,13 @@ mod tests {
         let input = random_peptides(9, 1, 0, 0);
         let db = random_peptides(10, 5, 8, 15);
 
-        let matches = find_matches(&k1, &input, &db, 0.0, usize::MAX, &ProgressBar::hidden()).unwrap();
-        assert!(matches.is_empty(), "empty sequence matched {} entries", matches.len());
+        let matches =
+            find_matches(&k1, &input, &db, 0.0, usize::MAX, &ProgressBar::hidden()).unwrap();
+        assert!(
+            matches.is_empty(),
+            "empty sequence matched {} entries",
+            matches.len()
+        );
     }
 
     #[test]
@@ -1245,7 +1269,16 @@ mod tests {
 
         let mut output = Vec::new();
         run_tcrmatch(
-            &input_file, &test_db, 1, 0.0, false, false, false, None, Progress::NoProgress, &mut output,
+            &input_file,
+            &test_db,
+            1,
+            0.0,
+            false,
+            false,
+            false,
+            None,
+            Progress::NoProgress,
+            &mut output,
         )
         .unwrap();
 
@@ -1289,16 +1322,32 @@ mod tests {
 
         let mut output = Vec::new();
         run_tcrmatch(
-            &input_file, &test_db, 1, 0.0, false, false, true, None, Progress::NoProgress, &mut output,
+            &input_file,
+            &test_db,
+            1,
+            0.0,
+            false,
+            false,
+            true,
+            None,
+            Progress::NoProgress,
+            &mut output,
         )
         .unwrap();
 
         let out_str = String::from_utf8(output).unwrap();
         let rows: Vec<&str> = out_str.lines().skip(1).collect();
-        assert_eq!(rows.len(), 6, "expected two rows per input line:\n{out_str}");
+        assert_eq!(
+            rows.len(),
+            6,
+            "expected two rows per input line:\n{out_str}"
+        );
         for (i, line) in lines.iter().enumerate() {
             for row in &rows[2 * i..2 * i + 2] {
-                assert!(row.starts_with(&format!("{line}\t")), "row out of order: {row}");
+                assert!(
+                    row.starts_with(&format!("{line}\t")),
+                    "row out of order: {row}"
+                );
             }
         }
     }
