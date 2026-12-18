@@ -106,14 +106,16 @@ pub(crate) fn aggregate_cellranger_tcr_output(
     let concat_args = UnionArgs {
         parallel: true,
         rechunk: true,
-        to_supertypes: false,
+        // Per-file schema inference can disagree, e.g. a column that is blank in
+        // every row of a small file is read as String rather than Int64.
+        to_supertypes: true,
         diagonal: false,
         strict: false,
         from_partitioned_ds: false,
         maintain_order: true,
     };
 
-    println!("Processing {} files", input_files.len());
+    eprintln!("Processing {} files", input_files.len());
     let mut dfs = Vec::new();
 
     for input_file in input_files {
@@ -136,7 +138,57 @@ pub(crate) fn aggregate_cellranger_tcr_output(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_helpers::write_text_file;
     use polars_testing::assert_dataframe_equal;
+    use temp_testdir::TempDir;
+
+    const CONTIG_HEADER: &str =
+        "sample,barcode,chain,v_gene,d_gene,j_gene,cdr3,exact_subclonotype_id";
+
+    #[test]
+    fn aggregate_files_with_mismatched_column_types() {
+        // `exact_subclonotype_id` is inferred as Int64 in the first file and,
+        // because it is blank in every row, as String in the second.
+        let temp = TempDir::default();
+        let int_ids = temp.join("int_ids.csv");
+        let blank_ids = temp.join("blank_ids.csv");
+        let output = temp.join("output.csv");
+        write_text_file(
+            &int_ids,
+            &format!(
+                "{CONTIG_HEADER}\n\
+                 S1-Inf,AAA-1,TRB,TRBV7-2,,TRBJ1-4,CASSLGLWEKLFF,1\n\
+                 S1-Inf,AAA-1,TRA,TRAV1-2,,TRAJ47,CAVRDGNKLVF,1\n"
+            ),
+        );
+        write_text_file(
+            &blank_ids,
+            &format!(
+                "{CONTIG_HEADER}\n\
+                 S2-Inf,BBB-1,TRB,TRBV6-5,,TRBJ1-3,CASRRGNTIYF,\n"
+            ),
+        );
+
+        aggregate_cellranger_tcr_output(vec![int_ids, blank_ids], output.clone(), false)
+            .expect("aggregating files with mismatched column types should succeed");
+
+        let df = io::read_from_file(output, None)
+            .unwrap()
+            .collect()
+            .unwrap()
+            .sort(["sample"], Default::default())
+            .unwrap();
+        let expected = df!(
+            "sample" => ["S1:Inf", "S2:Inf"],
+            "CDR3b" => ["CASSLGLWEKLFF", "CASRRGNTIYF"],
+            "TRBV" => ["TRBV7-2", "TRBV6-5"],
+            "TRBJ" => ["TRBJ1-4", "TRBJ1-3"],
+            "CDR3a" => [Some("CAVRDGNKLVF"), None],
+            "count" => [1i64, 1]
+        )
+        .unwrap();
+        assert_dataframe_equal!(&df, &expected);
+    }
 
     #[test]
     fn test_process_input_lazy() {

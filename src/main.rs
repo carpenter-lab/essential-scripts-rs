@@ -1,5 +1,6 @@
 use clap::CommandFactory;
 use clap::{Parser, Subcommand};
+use polars::prelude::PolarsError;
 mod docs;
 
 use essential_scripts_rs::{
@@ -75,11 +76,41 @@ pub(crate) fn main_helper(cli: Cli) {
                 .exit();
             }
             _ => {
-                eprintln!("{err}");
+                eprintln!("{}", format_error(&err));
                 std::process::exit(1)
             }
         }
     }
+}
+
+/// Formats an error chain as `context: context: root cause`.
+///
+/// Polars wraps an error once per lazy plan node, and each layer repeats the
+/// whole inner message, so the chain stops at the first `PolarsError`: it is
+/// reduced to its innermost error, without the plan dump polars appends.
+fn format_error(err: &anyhow::Error) -> String {
+    let mut parts = Vec::new();
+    for cause in err.chain() {
+        if let Some(polars_err) = cause.downcast_ref::<PolarsError>() {
+            parts.push(concise_polars_error(polars_err));
+            break;
+        }
+        parts.push(cause.to_string());
+    }
+    parts.join(": ")
+}
+
+fn concise_polars_error(err: &PolarsError) -> String {
+    let mut inner = err;
+    while let PolarsError::Context { error, .. } | PolarsError::ExprContext { error, .. } = inner {
+        inner = error.as_ref();
+    }
+    let msg = inner.to_string();
+    msg.split("\n\nResolved plan until failure")
+        .next()
+        .unwrap_or(&msg)
+        .trim_end()
+        .to_string()
 }
 
 fn main() {
@@ -113,6 +144,33 @@ mod tests {
         assert_eq!(
             cli.err().unwrap().kind(),
             clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand,
+        );
+    }
+
+    #[test]
+    fn format_error_keeps_plain_context_chain() {
+        let err = anyhow::anyhow!("root cause")
+            .context("middle")
+            .context("outer");
+        assert_eq!(format_error(&err), "outer: middle: root cause");
+    }
+
+    #[test]
+    fn format_error_collapses_polars_contexts_and_plan_dump() {
+        let polars_err = PolarsError::SchemaMismatch("schemas differ".into())
+            .wrap_msg(|msg| {
+                format!(
+                    "{msg}\n\nResolved plan until failure:\n\n\t---> FAILED HERE <---\nCsv SCAN"
+                )
+            })
+            .context("'filter'".into())
+            .context("'group_by'".into());
+        let err = anyhow::Error::new(polars_err)
+            .context("Failed to collect lazy frame prior to writing to stdout");
+
+        assert_eq!(
+            format_error(&err),
+            "Failed to collect lazy frame prior to writing to stdout: schemas differ"
         );
     }
 

@@ -114,6 +114,33 @@ fn split_sample_id_cli_runs() {
 }
 
 #[test]
+fn aggregate_cell_ranger_tcr_stdout_is_only_csv() {
+    let tmp = tempdir().unwrap();
+    let input = tmp.path().join("filtered_contig_annotations.csv");
+    fs::write(
+        &input,
+        "sample,barcode,chain,v_gene,d_gene,j_gene,cdr3\n\
+         S1-Inf,AAA-1,TRB,TRBV7-2,,TRBJ1-4,CASSLGLWEKLFF\n",
+    )
+    .unwrap();
+
+    let output = cargo_bin_cmd!("essential-scripts-rs")
+        .args(["aggregate-cell-ranger-tcr", input.to_str().unwrap(), "-"])
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.starts_with("sample,CDR3b,TRBV,TRBJ,CDR3a,count\n"),
+        "got: {stdout}"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("Processing 1 files"), "got: {stderr}");
+}
+
+#[test]
 fn split_sample_id_cli_reads_stdin() {
     let tmp = tempdir().unwrap();
     let output = tmp.path().join("output.csv");
